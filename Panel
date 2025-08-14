@@ -1,111 +1,178 @@
--- 🧊 FLZ BOOST CONTROLLER | NONCHALANT | BY FLAZED
+--// FLZ Pulse Button + X Keybind (0.2s delay + 1.2s pullback) + Animated Dot + Status Text
+--// By Flazed
 
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
-local gui = Instance.new("ScreenGui", game:GetService("CoreGui"))
-gui.Name = "BoostController"
-gui.ResetOnSpawn = false
 
--- Frame
-local frame = Instance.new("Frame", gui)
-frame.Size = UDim2.new(0, 250, 0, 120)
-frame.Position = UDim2.new(0, 30, 0, 150)
-frame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
-frame.BorderSizePixel = 0
-frame.Active = true
-frame.Draggable = true
+local LP = Players.LocalPlayer
+local Char = LP.Character or LP.CharacterAdded:Wait()
 
--- Corner
-local frameCorner = Instance.new("UICorner", frame)
-frameCorner.CornerRadius = UDim.new(0, 10)
+-- settings
+local EXTEND_LEN = 50
+local RETRACT_LEN = 5
+local RETRACT_TIME = 1.0
+local KEY_DELAY = 0.2
 
--- Pulse animation
-TweenService:Create(frame, TweenInfo.new(1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, -1, true), {
-	BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-}):Play()
+-- track last rope
+local LastRope
 
--- Title
-local title = Instance.new("TextLabel", frame)
-title.Size = UDim2.new(1, 0, 0, 25)
-title.BackgroundTransparency = 1
-title.Text = "BOOST PANEL | BY FLAZED"
-title.TextColor3 = Color3.fromRGB(255, 255, 255)
-title.Font = Enum.Font.GothamBold
-title.TextSize = 14
-
--- Button spacing
-local yOffset = 35
-local buttonHeight = 30
-local spacing = 10
-
-local function createButton(text, onClick)
-	local button = Instance.new("TextButton", frame)
-	button.Size = UDim2.new(1, -20, 0, buttonHeight)
-	button.Position = UDim2.new(0, 10, 0, yOffset)
-	button.Text = text
-	button.TextColor3 = Color3.new(1, 1, 1)
-	button.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-	button.Font = Enum.Font.Gotham
-	button.TextSize = 13
-	button.AutoButtonColor = false
-
-	-- UI Corner
-	local corner = Instance.new("UICorner", button)
-	corner.CornerRadius = UDim.new(0, 8)
-
-	-- Hover animation
-	button.MouseEnter:Connect(function()
-		TweenService:Create(button, TweenInfo.new(0.15), {
-			BackgroundColor3 = Color3.fromRGB(45, 45, 45)
-		}):Play()
-	end)
-
-	button.MouseLeave:Connect(function()
-		TweenService:Create(button, TweenInfo.new(0.15), {
-			BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-		}):Play()
-	end)
-
-	yOffset = yOffset + buttonHeight + spacing
-
-	button.MouseButton1Click:Connect(function()
-		onClick(button)
+local function tweenLength(rope, targetLen, dur)
+	if not (rope and rope.Parent) then return end
+	if dur <= 0 then rope.Length = targetLen return end
+	local start = rope.Length
+	local t0 = os.clock()
+	local conn
+	conn = RunService.Heartbeat:Connect(function()
+		local a = (os.clock() - t0)/dur
+		if a >= 1 then
+			rope.Length = targetLen
+			conn:Disconnect()
+		else
+			rope.Length = start + (targetLen - start)*a
+		end
 	end)
 end
 
--- Speed Boost
-local speedBoosted = false
-createButton("⚡ Speed Boost: Activate", function(btn)
-	local detector = workspace:FindFirstChild("Map") and workspace.Map.Cool.Boosts:FindFirstChild("Speed") and workspace.Map.Cool.Boosts.Speed:FindFirstChild("touchDetector")
-	if not detector then
-		btn.Text = "Speed Boost: Error"
-		return
+local function adoptRope(rope)
+	if not rope:IsA("RopeConstraint") then return end
+	if not rope.Attachment0 or not rope.Attachment1 then return end
+	local a0p = rope.Attachment0.Parent
+	local a1p = rope.Attachment1.Parent
+	if not (a0p and a1p) then return end
+	if a0p:IsDescendantOf(Char) and not a1p:IsDescendantOf(Char) then
+		LastRope = rope
+		_G.__FLZ_LastRope = rope
 	end
+end
 
-	speedBoosted = not speedBoosted
-	if speedBoosted then
-		detector.Size = Vector3.new(9999, 9999, 9999)
-		btn.Text = "⚡ Speed Boost: Deactivate"
-	else
-		detector.Size = Vector3.new(1, 1, 1)
-		btn.Text = "⚡ Speed Boost: Activate"
+for _, inst in ipairs(workspace:GetDescendants()) do
+	if inst:IsA("RopeConstraint") then adoptRope(inst) end
+end
+workspace.DescendantAdded:Connect(function(inst)
+	if inst:IsA("RopeConstraint") then
+		task.defer(function() adoptRope(inst) end)
 	end
 end)
+LP.CharacterAdded:Connect(function(c)
+	Char = c
+	task.delay(1, function()
+		for _, inst in ipairs(workspace:GetDescendants()) do
+			if inst:IsA("RopeConstraint") then adoptRope(inst) end
+		end
+	end)
+end)
 
--- Jump Boost
-local jumpBoosted = false
-createButton("🦘 Jump Boost: Activate", function(btn)
-	local detector = workspace:FindFirstChild("Map") and workspace.Map.Cool.Boosts:FindFirstChild("Jump") and workspace.Map.Cool.Boosts.Jump:FindFirstChild("touchDetector")
-	if not detector then
-		btn.Text = "Jump Boost: Error"
-		return
-	end
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "FLZ_Pulse"
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("CoreGui")
 
-	jumpBoosted = not jumpBoosted
-	if jumpBoosted then
-		detector.Size = Vector3.new(9999, 9999, 9999)
-		btn.Text = "🦘 Jump Boost: Deactivate"
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 140, 0, 60)
+frame.Position = UDim2.new(0, 40, 0, 200)
+frame.BackgroundColor3 = Color3.fromRGB(15,15,15)
+frame.BackgroundTransparency = 0.08
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = gui
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0,12)
+
+local stroke = Instance.new("UIStroke")
+stroke.Thickness = 1.5
+stroke.Transparency = 0.3
+stroke.Color = Color3.fromRGB(120,0,0)
+stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+stroke.Parent = frame
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -28, 0, 20)
+title.Position = UDim2.new(0, 8, 0, 6)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBold
+title.TextSize = 13
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextColor3 = Color3.fromRGB(255,50,50)
+title.Text = "By Flazed"
+title.Parent = frame
+
+-- animated dot
+local dot = Instance.new("Frame")
+dot.Name = "FLZ_Dot"
+dot.Size = UDim2.new(0, 8, 0, 8)
+dot.Position = UDim2.new(1, -14, 0, 10)
+dot.BackgroundColor3 = Color3.fromRGB(255,50,50)
+dot.BackgroundTransparency = 0.05
+dot.BorderSizePixel = 0
+dot.Parent = frame
+Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+
+local dotGlow = Instance.new("UIStroke")
+dotGlow.Thickness = 1
+dotGlow.Color = Color3.fromRGB(255,50,50)
+dotGlow.Transparency = 0.5
+dotGlow.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+dotGlow.Parent = dot
+
+-- breathing loop
+local breatheIn = TweenService:Create(dot, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {Size = UDim2.new(0, 11, 0, 11), BackgroundTransparency = 0.15})
+local breatheOut = TweenService:Create(dot, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.In), {Size = UDim2.new(0, 8, 0, 8), BackgroundTransparency = 0.05})
+breatheIn.Completed:Connect(function()
+	if dot.Parent then breatheOut:Play() end
+end)
+breatheOut.Completed:Connect(function()
+	if dot.Parent then breatheIn:Play() end
+end)
+breatheIn:Play()
+
+-- pulse button
+local pulseBtn = Instance.new("TextButton")
+pulseBtn.Size = UDim2.new(1, -16, 0, 28)
+pulseBtn.Position = UDim2.new(0, 8, 0, 28)
+pulseBtn.BackgroundColor3 = Color3.fromRGB(45,0,0)
+pulseBtn.BorderSizePixel = 0
+pulseBtn.TextColor3 = Color3.fromRGB(255,255,255)
+pulseBtn.TextSize = 14
+pulseBtn.Font = Enum.Font.GothamSemibold
+pulseBtn.Text = "PULSE (X)"
+pulseBtn.Parent = frame
+Instance.new("UICorner", pulseBtn).CornerRadius = UDim.new(0,9)
+
+local pulsing = false
+local function setPulsingUI(active)
+	if active then
+		pulseBtn.Text = "Pulsing..."
+		TweenService:Create(dot, TweenInfo.new(0.08), {BackgroundColor3 = Color3.fromRGB(255,100,100)}):Play()
 	else
-		detector.Size = Vector3.new(1, 1, 1)
-		btn.Text = "🦘 Jump Boost: Activate"
+		pulseBtn.Text = "PULSE (X)"
+		TweenService:Create(dot, TweenInfo.new(0.18), {BackgroundColor3 = Color3.fromRGB(255,50,50)}):Play()
+	end
+end
+
+local function doPulse()
+	if pulsing then return end
+	local rope = LastRope
+	if not (rope and rope.Parent) then return end
+	pulsing = true
+	setPulsingUI(true)
+	rope.Length = EXTEND_LEN
+	tweenLength(rope, RETRACT_LEN, RETRACT_TIME)
+	task.delay(RETRACT_TIME + 0.05, function()
+		pulsing = false
+		setPulsingUI(false)
+	end)
+end
+
+pulseBtn.MouseButton1Click:Connect(doPulse)
+
+UIS.InputBegan:Connect(function(i,gp)
+	if gp then return end
+	if i.KeyCode == Enum.KeyCode.X then
+		task.delay(KEY_DELAY, function()
+			doPulse()
+		end)
 	end
 end)
