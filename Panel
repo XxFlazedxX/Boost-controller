@@ -1,5 +1,5 @@
---// FLZ Pulse Button + X Keybind (0.2s delay + 1.2s pullback) + Animated Dot + Status Text
---// By Flazed
+--// FLZ Pulse Button + X Keybind (0.2s delay + 1.8s pullback) + Animated Dot + Status Text
+--// By Flazed (tuned: extend=80, slower retract)
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -9,10 +9,10 @@ local TweenService = game:GetService("TweenService")
 local LP = Players.LocalPlayer
 local Char = LP.Character or LP.CharacterAdded:Wait()
 
--- settings
-local EXTEND_LEN = 50
+-- settings (tweaked)
+local EXTEND_LEN = 80
 local RETRACT_LEN = 5
-local RETRACT_TIME = 1.0
+local RETRACT_TIME = 1.1 -- slower pullback
 local KEY_DELAY = 0.2
 
 -- track last rope
